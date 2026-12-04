@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AFK System</string>
+    <string name="app_subtitle">Agente Android de monitoreo remoto</string>
+    <string name="enable_accessibility">Configurar servicio de accesibilidad</string>
+    <string name="refresh_status">Actualizar estado</string>
+    <string name="accessibility_enabled">Servicio de accesibilidad habilitado.</string>
+    <string name="accessibility_disabled">Servicio de accesibilidad pendiente de autorización manual.</string>
+    <string name="accessibility_service_label">AFK System Remote Control</string>
+    <string name="accessibility_service_description">Permite recibir gestos remotos autenticados cuando el usuario active expresamente el control remoto.</string>
+</resources>
