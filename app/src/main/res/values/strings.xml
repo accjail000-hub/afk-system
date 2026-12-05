@@ -8,4 +8,13 @@
     <string name="accessibility_disabled">Servicio de accesibilidad pendiente de autorización manual.</string>
     <string name="accessibility_service_label">AFK System Remote Control</string>
     <string name="accessibility_service_description">Permite recibir gestos remotos autenticados cuando el usuario active expresamente el control remoto.</string>
+    <string name="start_capture">Iniciar captura de pantalla</string>
+    <string name="stop_capture">Detener captura</string>
+    <string name="capture_not_started">La captura de pantalla aún no ha comenzado.</string>
+    <string name="capture_running_local">Captura activa en este dispositivo. La transmisión remota aún no está conectada.</string>
+    <string name="capture_stopped">Captura detenida.</string>
+    <string name="capture_permission_denied">No se concedió permiso para compartir la pantalla.</string>
+    <string name="capture_notification_channel">Captura de pantalla</string>
+    <string name="capture_notification_title">AFK System está compartiendo la pantalla</string>
+    <string name="capture_notification_text">La captura está activa. Pulsa Detener en AFK System para finalizarla.</string>
 </resources>
