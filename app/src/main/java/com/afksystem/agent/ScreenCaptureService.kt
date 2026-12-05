@@ -99,7 +99,12 @@ class ScreenCaptureService : Service() {
     private fun beginProjection(resultCode: Int, resultData: Intent) {
         if (projection != null) return
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        val mediaProjection: MediaProjection = manager.getMediaProjection(resultCode, resultData)
+        val mediaProjection = manager.getMediaProjection(resultCode, resultData)
+            ?: run {
+                stopCapture()
+                stopSelf()
+                return
+            }
         projection = mediaProjection
 
         val thread = HandlerThread("AfkScreenCapture").also { it.start() }
