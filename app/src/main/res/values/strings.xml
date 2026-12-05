@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AFK System</string>
-    <string name="app_subtitle">Monitoreo local de pantalla autorizado</string>
+    <string name="app_subtitle">Monitoreo remoto de pantalla autorizado</string>
     <string name="refresh_status">Actualizar estado</string>
     <string name="start_capture">Iniciar captura de pantalla</string>
     <string name="stop_capture">Detener captura</string>
