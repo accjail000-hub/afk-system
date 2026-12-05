@@ -1,14 +1,11 @@
 package com.afksystem.agent
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -57,30 +54,15 @@ class MainActivity : Activity() {
                 statusText.text = getString(R.string.capture_stopped)
             }
         }
-        val settingsButton = Button(this).apply {
-            text = getString(R.string.enable_accessibility)
-            setOnClickListener { showAccessibilityDisclosure() }
-        }
         val refreshButton = Button(this).apply {
             text = getString(R.string.refresh_status)
             setOnClickListener { refreshStatus() }
         }
         root.addView(title); root.addView(subtitle); root.addView(disclosure)
         root.addView(statusText); root.addView(captureButton); root.addView(stopButton)
-        root.addView(settingsButton); root.addView(refreshButton)
+        root.addView(refreshButton)
         setContentView(root)
         refreshStatus()
-    }
-
-    private fun showAccessibilityDisclosure() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.accessibility_disclosure_title)
-            .setMessage(R.string.accessibility_disclosure_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.continue_to_settings) { _, _ ->
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
-            .show()
     }
 
     private fun requestScreenCapture() {
@@ -112,15 +94,8 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        val component = ComponentName(this, RemoteAccessibilityService::class.java).flattenToString()
-        val enabled = Settings.Secure.getString(contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-            .split(':').any { it.equals(component, ignoreCase = true) }
-        if (statusText.text == getString(R.string.capture_not_started) ||
-            statusText.text == getString(R.string.accessibility_enabled) ||
-            statusText.text == getString(R.string.accessibility_disabled)) {
-            statusText.text = getString(if (enabled) R.string.accessibility_enabled
-                else R.string.accessibility_disabled)
+        if (statusText.text == getString(R.string.capture_not_started)) {
+            statusText.text = getString(R.string.capture_not_started)
         }
     }
 }
