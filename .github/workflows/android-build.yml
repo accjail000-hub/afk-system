@@ -2,7 +2,7 @@ name: Android APK and Play bundle
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/remote-monitoring-v1]
   workflow_dispatch:
 
 permissions:
