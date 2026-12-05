@@ -105,14 +105,17 @@ async def device_stream(websocket:WebSocket,device_id:str):
         return
     await websocket.accept()
     viewers=stream_viewers.setdefault(device_id,set())
+    last_seen_update=0.0
     try:
         while True:
             frame=await websocket.receive_bytes()
             if not frame or len(frame)>1024*1024 or not (frame.startswith(b"\xff\xd8\xff") and frame.endswith(b"\xff\xd9")):
                 await websocket.close(code=1003)
                 break
-            with db() as conn:
-                conn.execute("UPDATE devices SET last_seen_at=NOW() WHERE id=%s",(uuid.UUID(device_id),))
+            if time.monotonic()-last_seen_update >= 30:
+                with db() as conn:
+                    conn.execute("UPDATE devices SET last_seen_at=NOW() WHERE id=%s",(uuid.UUID(device_id),))
+                last_seen_update=time.monotonic()
             stale=[]
             for viewer in list(viewers):
                 try: await viewer.send_bytes(frame)
@@ -181,11 +184,11 @@ input,button{font:inherit;border-radius:9px;padding:12px;border:1px solid #40527
 input{width:100%;background:#0b1020;color:white;margin:8px 0}button{background:#8bb8ff;color:#06152e;font-weight:650;cursor:pointer;margin:4px}
 img{width:100%;height:auto;max-height:70vh;object-fit:contain;background:#05070c;border-radius:10px}
 .device{padding:12px;border:1px solid #344463;border-radius:10px;margin:8px 0;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-</style></head><body><main><h1>AFK System</h1><div class="muted">Panel privado · actualización cada 60 segundos</div>
+</style></head><body><main><h1>AFK System</h1><div class="muted">Panel privado · vídeo en vivo cuando el dispositivo transmite</div>
 <section class="card"><label for="token">Token de administrador</label><input id="token" type="password" autocomplete="off" placeholder="Pega aquí AFK_ADMIN_TOKEN">
 <button id="connect">Conectar</button><button id="pair">Crear código de emparejamiento</button><div id="pairout" class="muted"></div><p id="status" class="muted">No conectado</p></section>
 <section class="card"><h2>Dispositivos</h2><div id="devices" class="muted">Conecta para cargar dispositivos.</div></section>
-<section class="card"><h2>Última captura</h2><img id="screen" alt="Captura del dispositivo" hidden><p id="captured" class="muted">Sin captura disponible</p></section></main>
+<section class="card"><h2>Vídeo en vivo</h2><img id="screen" alt="Captura del dispositivo" hidden><p id="captured" class="muted">Sin captura disponible</p></section></main>
 <script>
 let selected=null,timer=null,liveSocket=null,lastFrameUrl=null;const $=id=>document.getElementById(id),auth=()=>({Authorization:'Bearer '+$('token').value.trim()});
 async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{...auth(),...(opts.headers||{})},cache:'no-store'});if(!r.ok)throw Error((await r.text()).slice(0,200));return r}
@@ -196,6 +199,6 @@ const view=document.createElement('button');view.textContent='Ver vídeo en vivo
 if(!items.length)$('devices').textContent='Todavía no hay dispositivos emparejados.'}
 async function connectLive(){if(!selected)return;try{if(liveSocket)liveSocket.close();const ticketData=await (await api('/v1/stream-ticket/'+selected,{method:'POST'})).json();const scheme=location.protocol==='https:'?'wss:':'ws:';liveSocket=new WebSocket(scheme+'//'+location.host+'/v1/stream/view/'+selected+'?ticket='+encodeURIComponent(ticketData.ticket));liveSocket.binaryType='blob';liveSocket.onopen=()=>{$('captured').textContent='Conectando al vídeo en vivo…'};liveSocket.onmessage=ev=>{const url=URL.createObjectURL(ev.data);$('screen').src=url;$('screen').hidden=false;$('captured').textContent='Transmisión en vivo · '+new Date().toLocaleTimeString();if(lastFrameUrl)URL.revokeObjectURL(lastFrameUrl);lastFrameUrl=url};liveSocket.onerror=()=>{$('captured').textContent='Error en la transmisión'};liveSocket.onclose=()=>{$('captured').textContent='Transmisión desconectada'}}catch(e){$('captured').textContent='No se pudo iniciar el vídeo: '+e.message}}\nasync function refreshImage(){if(!selected)return;try{const r=await api('/v1/devices/'+selected+'/latest');const blob=await r.blob();const old=$('screen').src;if(old)URL.revokeObjectURL(old);$('screen').src=URL.createObjectURL(blob);$('screen').hidden=false;$('captured').textContent='Capturada: '+r.headers.get('X-AFK-Captured-At')+' · Recibida: '+r.headers.get('X-AFK-Received-At')}
 catch(e){$('captured').textContent='Aún no hay imagen: '+e.message}}
-$('connect').onclick=async()=>{try{await load();$('status').textContent='Conectado';if(timer)clearInterval(timer);timer=setInterval(()=>{load().catch(()=>{});refreshImage()},60000)}catch(e){$('status').textContent='Error: '+e.message}};
+$('connect').onclick=async()=>{try{await load();$('status').textContent='Conectado';if(timer)clearInterval(timer)}catch(e){$('status').textContent='Error: '+e.message}};
 $('pair').onclick=async()=>{try{const d=await (await api('/v1/pairing-codes',{method:'POST'})).json();$('pairout').textContent='Código de un solo uso (10 min): '+d.code;await load()}catch(e){$('pairout').textContent='Error: '+e.message}};
 </script></body></html>"""
