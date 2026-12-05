@@ -108,7 +108,7 @@ async def device_stream(websocket:WebSocket,device_id:str):
     try:
         while True:
             frame=await websocket.receive_bytes()
-            if not frame or len(frame)>1024*1024 or not (frame.startswith(b"\\xff\\xd8\\xff") and frame.endswith(b"\\xff\\xd9")):
+            if not frame or len(frame)>1024*1024 or not (frame.startswith(b"\xff\xd8\xff") and frame.endswith(b"\xff\xd9")):
                 await websocket.close(code=1003)
                 break
             with db() as conn:
