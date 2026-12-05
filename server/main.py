@@ -1,15 +1,15 @@
-import hashlib, hmac, os, secrets, uuid
+import asyncio, hashlib, hmac, os, secrets, time, uuid
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 DATABASE_URL=os.environ["DATABASE_URL"]
 ADMIN_TOKEN=os.environ["AFK_ADMIN_TOKEN"]
 MAX_IMAGE_BYTES=4*1024*1024
-app=FastAPI(title="AFK System API",version="1.0.0",docs_url=None,redoc_url=None)
+app=FastAPI(title="AFK System API",version="1.0.0",docs_url=None,redoc_url=None)\nstream_viewers: dict[str, set[WebSocket]] = {}\nstream_tickets: dict[str, tuple[str, float]] = {}
 
 def db(): return psycopg.connect(DATABASE_URL,connect_timeout=10)
 def digest(value:str)->str: return hashlib.sha256(value.encode()).hexdigest()
@@ -78,6 +78,69 @@ async def upload_capture(device_id:str,request:Request,authenticated_device:str=
         conn.execute("UPDATE devices SET last_seen_at=NOW() WHERE id=%s",(uuid.UUID(device_id),))
     return {"accepted":True,"bytes":len(body),"received_at":now.isoformat()}
 
+
+@app.post("/v1/stream-ticket/{device_id}",dependencies=[Depends(require_admin)])
+def create_stream_ticket(device_id:str):
+    with db() as conn:
+        row=conn.execute("SELECT id FROM devices WHERE id=%s AND revoked_at IS NULL",(uuid.UUID(device_id),)).fetchone()
+    if not row: raise HTTPException(404,"Device not found or revoked")
+    ticket=secrets.token_urlsafe(32)
+    stream_tickets[ticket]=(device_id,time.time()+60)
+    return {"ticket":ticket,"expires_in_seconds":60,"single_use":True}
+
+@app.websocket("/v1/stream/device/{device_id}")
+async def device_stream(websocket:WebSocket,device_id:str):
+    authorization=websocket.headers.get("authorization","")
+    valid=False
+    if authorization.startswith("Bearer "):
+        try:
+            with db() as conn:
+                row=conn.execute("SELECT id FROM devices WHERE id=%s AND token_hash=%s AND revoked_at IS NULL",
+                    (uuid.UUID(device_id),digest(authorization[7:]))).fetchone()
+            valid=row is not None
+        except Exception:
+            valid=False
+    if not valid:
+        await websocket.close(code=4401)
+        return
+    await websocket.accept()
+    viewers=stream_viewers.setdefault(device_id,set())
+    try:
+        while True:
+            frame=await websocket.receive_bytes()
+            if not frame or len(frame)>1024*1024 or not (frame.startswith(b"\\xff\\xd8\\xff") and frame.endswith(b"\\xff\\xd9")):
+                await websocket.close(code=1003)
+                break
+            with db() as conn:
+                conn.execute("UPDATE devices SET last_seen_at=NOW() WHERE id=%s",(uuid.UUID(device_id),))
+            stale=[]
+            for viewer in list(viewers):
+                try: await viewer.send_bytes(frame)
+                except Exception: stale.append(viewer)
+            for viewer in stale: viewers.discard(viewer)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        if not viewers: stream_viewers.pop(device_id,None)
+
+@app.websocket("/v1/stream/view/{device_id}")
+async def viewer_stream(websocket:WebSocket,device_id:str,ticket:str):
+    issued=stream_tickets.pop(ticket,None)
+    if not issued or issued[0]!=device_id or issued[1]<time.time():
+        await websocket.close(code=4401)
+        return
+    await websocket.accept()
+    viewers=stream_viewers.setdefault(device_id,set())
+    viewers.add(websocket)
+    try:
+        while True:
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        viewers.discard(websocket)
+        if not viewers: stream_viewers.pop(device_id,None)
+
 @app.get("/v1/devices",dependencies=[Depends(require_admin)])
 def list_devices():
     with db() as conn:
@@ -124,14 +187,14 @@ img{width:100%;height:auto;max-height:70vh;object-fit:contain;background:#05070c
 <section class="card"><h2>Dispositivos</h2><div id="devices" class="muted">Conecta para cargar dispositivos.</div></section>
 <section class="card"><h2>Última captura</h2><img id="screen" alt="Captura del dispositivo" hidden><p id="captured" class="muted">Sin captura disponible</p></section></main>
 <script>
-let selected=null,timer=null;const $=id=>document.getElementById(id),auth=()=>({Authorization:'Bearer '+$('token').value.trim()});
+let selected=null,timer=null,liveSocket=null,lastFrameUrl=null;const $=id=>document.getElementById(id),auth=()=>({Authorization:'Bearer '+$('token').value.trim()});
 async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{...auth(),...(opts.headers||{})},cache:'no-store'});if(!r.ok)throw Error((await r.text()).slice(0,200));return r}
 async function load(){const items=await (await api('/v1/devices')).json();$('devices').innerHTML='';
 items.forEach(d=>{const el=document.createElement('div');el.className='device';const label=document.createElement('span');
 label.textContent=d.name+' · '+(d.revoked?'Revocado':d.received_at?'Última imagen: '+new Date(d.received_at).toLocaleString():'Esperando primera imagen');
-const view=document.createElement('button');view.textContent='Ver pantalla';view.onclick=()=>{selected=d.device_id;refreshImage()};el.append(label,view);$('devices').append(el)});
+const view=document.createElement('button');view.textContent='Ver vídeo en vivo';view.onclick=()=>{selected=d.device_id;connectLive()};el.append(label,view);$('devices').append(el)});
 if(!items.length)$('devices').textContent='Todavía no hay dispositivos emparejados.'}
-async function refreshImage(){if(!selected)return;try{const r=await api('/v1/devices/'+selected+'/latest');const blob=await r.blob();const old=$('screen').src;if(old)URL.revokeObjectURL(old);$('screen').src=URL.createObjectURL(blob);$('screen').hidden=false;$('captured').textContent='Capturada: '+r.headers.get('X-AFK-Captured-At')+' · Recibida: '+r.headers.get('X-AFK-Received-At')}
+async function connectLive(){if(!selected)return;try{if(liveSocket)liveSocket.close();const ticketData=await (await api('/v1/stream-ticket/'+selected,{method:'POST'})).json();const scheme=location.protocol==='https:'?'wss:':'ws:';liveSocket=new WebSocket(scheme+'//'+location.host+'/v1/stream/view/'+selected+'?ticket='+encodeURIComponent(ticketData.ticket));liveSocket.binaryType='blob';liveSocket.onopen=()=>{$('captured').textContent='Conectando al vídeo en vivo…'};liveSocket.onmessage=ev=>{const url=URL.createObjectURL(ev.data);$('screen').src=url;$('screen').hidden=false;$('captured').textContent='Transmisión en vivo · '+new Date().toLocaleTimeString();if(lastFrameUrl)URL.revokeObjectURL(lastFrameUrl);lastFrameUrl=url};liveSocket.onerror=()=>{$('captured').textContent='Error en la transmisión'};liveSocket.onclose=()=>{$('captured').textContent='Transmisión desconectada'}}catch(e){$('captured').textContent='No se pudo iniciar el vídeo: '+e.message}}\nasync function refreshImage(){if(!selected)return;try{const r=await api('/v1/devices/'+selected+'/latest');const blob=await r.blob();const old=$('screen').src;if(old)URL.revokeObjectURL(old);$('screen').src=URL.createObjectURL(blob);$('screen').hidden=false;$('captured').textContent='Capturada: '+r.headers.get('X-AFK-Captured-At')+' · Recibida: '+r.headers.get('X-AFK-Received-At')}
 catch(e){$('captured').textContent='Aún no hay imagen: '+e.message}}
 $('connect').onclick=async()=>{try{await load();$('status').textContent='Conectado';if(timer)clearInterval(timer);timer=setInterval(()=>{load().catch(()=>{});refreshImage()},60000)}catch(e){$('status').textContent='Error: '+e.message}};
 $('pair').onclick=async()=>{try{const d=await (await api('/v1/pairing-codes',{method:'POST'})).json();$('pairout').textContent='Código de un solo uso (10 min): '+d.code;await load()}catch(e){$('pairout').textContent='Error: '+e.message}};
