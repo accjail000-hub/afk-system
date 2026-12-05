@@ -1,6 +1,7 @@
 package com.afksystem.agent
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -34,6 +35,11 @@ class MainActivity : Activity() {
             text = getString(R.string.app_subtitle); textSize = 16f; gravity = Gravity.CENTER
             setPadding(0, 12, 0, 24)
         }
+        val disclosure = TextView(this).apply {
+            text = getString(R.string.privacy_summary)
+            textSize = 14f
+            setPadding(4, 8, 4, 16)
+        }
         statusText = TextView(this).apply {
             textSize = 16f; gravity = Gravity.CENTER; setPadding(8, 16, 8, 24)
             text = getString(R.string.capture_not_started)
@@ -53,17 +59,28 @@ class MainActivity : Activity() {
         }
         val settingsButton = Button(this).apply {
             text = getString(R.string.enable_accessibility)
-            setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            setOnClickListener { showAccessibilityDisclosure() }
         }
         val refreshButton = Button(this).apply {
             text = getString(R.string.refresh_status)
             setOnClickListener { refreshStatus() }
         }
-        root.addView(title); root.addView(subtitle); root.addView(statusText)
-        root.addView(captureButton); root.addView(stopButton)
+        root.addView(title); root.addView(subtitle); root.addView(disclosure)
+        root.addView(statusText); root.addView(captureButton); root.addView(stopButton)
         root.addView(settingsButton); root.addView(refreshButton)
         setContentView(root)
         refreshStatus()
+    }
+
+    private fun showAccessibilityDisclosure() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.accessibility_disclosure_title)
+            .setMessage(R.string.accessibility_disclosure_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.continue_to_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+            .show()
     }
 
     private fun requestScreenCapture() {
