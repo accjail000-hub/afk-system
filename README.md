@@ -48,3 +48,8 @@ Open **Actions → Android APK and Play bundle**. The debug APK is uploaded as `
 3. Add secure device pairing.
 4. Implement remote gestures through the explicitly enabled Accessibility Service.
 5. Build the administrator dashboard.
+
+
+## Release signing
+
+Repository Actions secrets have been configured by the owner. The Android workflow will attempt to produce signed APK and AAB artifacts when all signing values are valid.
