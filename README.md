@@ -1,38 +1,39 @@
 # afk-system
 
-**AFK Guardian Remote** — proyecto Android para monitoreo remoto autorizado de un dispositivo propio.
+**AFK Guardian Remote** — Android agent for authorized remote monitoring of a device owned or administered by the user.
 
-## Estado del proyecto
+## Current implementation
 
-Fase inicial: estructura Android y compilación automática del APK de depuración.
+- Android/Kotlin application foundation.
+- Explicit Android Accessibility Service opt-in for future remote gestures.
+- User-consented MediaProjection foreground service.
+- Capture frames are currently acquired and immediately released locally.
+- No screenshot storage, image analysis, or network/video transmission is active yet.
+- GitHub Actions workflow builds a debug APK on pushes to `main`.
 
-## Componentes previstos
-
-- **Android agent:** aplicación Kotlin para el dispositivo vigilado.
-- **Captura remota:** MediaProjection, siempre con autorización explícita del usuario en Android.
-- **Control remoto:** AccessibilityService habilitado manualmente por el propietario del dispositivo.
-- **Transporte:** WebRTC para video y canal de datos autenticado para gestos.
-- **Dashboard:** panel web adaptable para visualizar y controlar el dispositivo vinculado.
-
-## Dispositivo de prueba inicial
+## Initial test device
 
 - Samsung Galaxy A04s
-- Juego de prueba: MU Online
-- Objetivo inicial de video: 480p, 5–10 FPS, sin audio.
-- Control remoto: únicamente después de vincular y autorizar ambos dispositivos.
+- Game: MU Online
+- Planned remote video profile: 480p, 5–10 FPS, no audio.
+- Planned viewing mode: on demand.
 
-## Seguridad
+## Android permissions and privacy
 
-No se deben guardar tokens, contraseñas, claves privadas ni credenciales en el repositorio. La captura de pantalla y la accesibilidad requieren autorización visible del propietario del teléfono. El agente no implementa control remoto en esta compilación inicial.
+Screen capture requires Android's system consent dialog each time a capture session is started. Android displays a persistent foreground-service notification while capture is active. The user can stop capture from the app or Android's system controls.
 
-## Compilación
+Accessibility must be enabled manually by the device owner. This repository does not contain an active remote command channel yet.
 
-Cada push a `main` y cada ejecución manual activa el workflow **Android APK**. El APK de depuración se publica como artefacto de GitHub Actions.
+Never commit tokens, passwords, private keys, or device pairing secrets.
 
-## Próximas fases
+## Build
 
-1. Captura de pantalla con MediaProjection.
-2. Canal WebRTC de video bajo demanda.
-3. Vinculación segura entre agente y administrador.
-4. Gestos remotos mediante AccessibilityService.
-5. Panel web de administración.
+Open **Actions → Android APK** to inspect the workflow. The debug APK is uploaded as the `afk-system-debug-apk` artifact when the workflow succeeds.
+
+## Roadmap
+
+1. Complete and verify local MediaProjection capture.
+2. Add authenticated WebRTC video streaming on demand.
+3. Add secure device pairing.
+4. Add remote touch gestures through the explicitly enabled Accessibility Service.
+5. Build the administrator web dashboard.
