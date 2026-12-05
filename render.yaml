@@ -1,0 +1,24 @@
+databases:
+  - name: afk-system-db
+    plan: free
+    databaseName: afksystem
+    user: afksystem
+    region: ohio
+services:
+  - type: web
+    name: afk-system-api
+    runtime: python
+    plan: free
+    region: ohio
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: afk-system-db
+          property: connectionString
+      - key: AFK_ADMIN_TOKEN
+        generateValue: true
