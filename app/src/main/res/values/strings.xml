@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AFK System</string>
-    <string name="app_subtitle">Monitoreo remoto de tu dispositivo</string>
-    <string name="enable_accessibility">Configurar control remoto</string>
+    <string name="app_subtitle">Monitoreo local de pantalla autorizado</string>
     <string name="refresh_status">Actualizar estado</string>
-    <string name="accessibility_enabled">Servicio de accesibilidad habilitado.</string>
-    <string name="accessibility_disabled">Servicio de accesibilidad pendiente de autorización manual.</string>
-    <string name="accessibility_service_label">AFK System Remote Control</string>
-    <string name="accessibility_service_description">Servicio opcional para ejecutar gestos remotos que el propietario del dispositivo autorice. Esta versión aún no recibe órdenes remotas.</string>
     <string name="start_capture">Iniciar captura de pantalla</string>
     <string name="stop_capture">Detener captura</string>
     <string name="capture_not_started">La captura de pantalla aún no ha comenzado.</string>
@@ -17,8 +12,5 @@
     <string name="capture_notification_channel">Captura de pantalla</string>
     <string name="capture_notification_title">AFK System está capturando la pantalla</string>
     <string name="capture_notification_text">La captura local está activa. Abre AFK System y pulsa Detener para finalizarla.</string>
-    <string name="privacy_summary">La captura de pantalla solo comienza después de tu autorización en Android. En esta versión las imágenes se procesan localmente y se descartan; no se guardan ni se transmiten. El control remoto todavía no está implementado.</string>
-    <string name="accessibility_disclosure_title">Permitir control remoto (opcional)</string>
-    <string name="accessibility_disclosure_message">El servicio de Accesibilidad podrá ejecutar gestos táctiles en este teléfono cuando la función de control remoto esté implementada y tú la habilites. Android muestra esta autorización en Ajustes. No lee el contenido de las ventanas en esta versión y actualmente no recibe órdenes remotas. Actívalo solo si comprendes y aceptas este uso.</string>
-    <string name="continue_to_settings">Continuar a Ajustes</string>
+    <string name="privacy_summary">AFK System inicia la captura solo después de que aceptes el diálogo del sistema Android. En esta versión, las imágenes se procesan localmente y se descartan: no se guardan ni se transmiten. El control remoto todavía no está incluido.</string>
 </resources>
