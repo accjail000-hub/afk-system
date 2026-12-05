@@ -9,7 +9,9 @@ from pydantic import BaseModel, Field
 DATABASE_URL=os.environ["DATABASE_URL"]
 ADMIN_TOKEN=os.environ["AFK_ADMIN_TOKEN"]
 MAX_IMAGE_BYTES=4*1024*1024
-app=FastAPI(title="AFK System API",version="1.0.0",docs_url=None,redoc_url=None)\nstream_viewers: dict[str, set[WebSocket]] = {}\nstream_tickets: dict[str, tuple[str, float]] = {}
+app=FastAPI(title="AFK System API",version="1.0.0",docs_url=None,redoc_url=None)
+stream_viewers: dict[str, set[WebSocket]] = {}
+stream_tickets: dict[str, tuple[str, float]] = {}
 
 def db(): return psycopg.connect(DATABASE_URL,connect_timeout=10)
 def digest(value:str)->str: return hashlib.sha256(value.encode()).hexdigest()
