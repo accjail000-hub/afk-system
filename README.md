@@ -1,39 +1,50 @@
 # afk-system
 
-**AFK Guardian Remote** — Android agent for authorized remote monitoring of a device owned or administered by the user.
+**AFK System / AFK Guardian Remote** — Android app for user-authorized remote monitoring of a device owned or administered by the user.
 
-## Current implementation
+## Version 0.2.0 foundation
 
-- Android/Kotlin application foundation.
-- Explicit Android Accessibility Service opt-in for future remote gestures.
-- User-consented MediaProjection foreground service.
-- Capture frames are currently acquired and immediately released locally.
-- No screenshot storage, image analysis, or network/video transmission is active yet.
-- GitHub Actions workflow builds a debug APK on pushes to `main`.
+- Android/Kotlin agent targeting Android 16 (API 36), with minSdk 26.
+- User-triggered MediaProjection foreground service.
+- Screen capture is currently local-only: frames are immediately released.
+- No screen frames are stored, analyzed, or sent to a server in this version.
+- Optional Accessibility Service requires a separate user decision in Android Settings; this build does not receive remote commands.
+- GitHub Actions builds a debug APK on every push.
+- A signed release APK and AAB are built only after the private signing secrets are configured.
 
 ## Initial test device
 
 - Samsung Galaxy A04s
 - Game: MU Online
-- Planned remote video profile: 480p, 5–10 FPS, no audio.
-- Planned viewing mode: on demand.
+- Planned remote video: 480p, 5–10 FPS, no audio, on demand.
 
-## Android permissions and privacy
+## Privacy and permissions
 
-Screen capture requires Android's system consent dialog each time a capture session is started. Android displays a persistent foreground-service notification while capture is active. The user can stop capture from the app or Android's system controls.
+The app explains the optional Accessibility permission before opening Android Settings. Screen capture always requires the Android system consent dialog and shows a foreground notification while active. Read `docs/privacy-policy.html` for the privacy policy draft describing the current build.
 
-Accessibility must be enabled manually by the device owner. This repository does not contain an active remote command channel yet.
+## Release signing
 
-Never commit tokens, passwords, private keys, or device pairing secrets.
+Follow [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md). Never commit the JKS keystore or passwords. The workflow expects these repository Actions secrets:
+
+- `AFK_KEYSTORE_BASE64`
+- `AFK_KEYSTORE_PASSWORD`
+- `AFK_KEY_ALIAS`
+- `AFK_KEY_PASSWORD`
+
+Until those secrets are added by the repository owner, only the debug APK is produced.
+
+## Google Play
+
+See [docs/GOOGLE_PLAY_DATA_SAFETY.md](docs/GOOGLE_PLAY_DATA_SAFETY.md). The privacy policy HTML must be published at a stable public HTTPS URL (for example by enabling GitHub Pages for the `/docs` folder) before entering that URL in Play Console. The Data safety form and Accessibility API declaration must be completed accurately for the final release.
 
 ## Build
 
-Open **Actions → Android APK** to inspect the workflow. The debug APK is uploaded as the `afk-system-debug-apk` artifact when the workflow succeeds.
+Open **Actions → Android APK and Play bundle**. The debug APK is uploaded as `afk-system-debug-apk`. If signing secrets exist, the workflow also uploads `afk-system-signed-release` containing a signed APK and AAB.
 
 ## Roadmap
 
-1. Complete and verify local MediaProjection capture.
+1. Verify local screen capture on the Samsung Galaxy A04s.
 2. Add authenticated WebRTC video streaming on demand.
 3. Add secure device pairing.
-4. Add remote touch gestures through the explicitly enabled Accessibility Service.
-5. Build the administrator web dashboard.
+4. Implement remote gestures through the explicitly enabled Accessibility Service.
+5. Build the administrator dashboard.
