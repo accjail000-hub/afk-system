@@ -17,6 +17,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.IBinder
 import android.os.SystemClock
 import android.util.DisplayMetrics
@@ -55,13 +56,20 @@ class ScreenCaptureService : Service() {
     private var socket: WebSocket? = null
     private var httpClient: OkHttpClient? = null
     private var lastFrameAt = 0L
-    private var socketOpen = false
+    @Volatile private var socketOpen = false
+    @Volatile private var stoppedByUser = false
+    private val reconnectHandler = Handler(Looper.getMainLooper())
+    private var reconnectDelayMs = 1_000L
+    private val reconnectTask = Runnable {
+        if (!stoppedByUser && projection != null && !socketOpen) connectStream()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                stoppedByUser = true
                 stopCapture()
                 stopSelf()
                 return START_NOT_STICKY
@@ -79,9 +87,10 @@ class ScreenCaptureService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                stoppedByUser = false
                 startCaptureForeground()
-                connectStream()
                 beginProjection(resultCode, resultData)
+                if (projection != null) connectStream()
             }
         }
         return START_NOT_STICKY
@@ -136,18 +145,34 @@ class ScreenCaptureService : Service() {
             .build()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (socket !== webSocket) return
                 socketOpen = true
+                reconnectDelayMs = 1_000L
+                reconnectHandler.removeCallbacks(reconnectTask)
             }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                socketOpen = false
+                if (socket === webSocket) socketOpen = false
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                socketOpen = false
+                if (socket === webSocket) {
+                    socketOpen = false
+                    scheduleReconnect()
+                }
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                socketOpen = false
+                if (socket === webSocket) {
+                    socketOpen = false
+                    scheduleReconnect()
+                }
             }
         })
+    }
+
+    private fun scheduleReconnect() {
+        if (stoppedByUser || projection == null) return
+        reconnectHandler.removeCallbacks(reconnectTask)
+        reconnectHandler.postDelayed(reconnectTask, reconnectDelayMs)
+        reconnectDelayMs = (reconnectDelayMs * 2).coerceAtMost(30_000L)
     }
 
     private fun beginProjection(resultCode: Int, resultData: Intent) {
@@ -221,6 +246,7 @@ class ScreenCaptureService : Service() {
     }
 
     private fun stopCapture() {
+        reconnectHandler.removeCallbacks(reconnectTask)
         socketOpen = false
         try {
             socket?.close(1000, "Capture stopped by user")
